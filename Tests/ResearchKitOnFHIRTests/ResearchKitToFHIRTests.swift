@@ -296,4 +296,28 @@ struct ResearchKitToFHIRTests {
 
         #expect(answer == nil)
     }
+
+    @Test("Results without answers are left out")
+    func testResultsWithoutAnswersAreLeftOut() throws {
+        let unansweredText = ORKTextQuestionResult(identifier: "unansweredText")
+        let noChoices = ORKChoiceQuestionResult(identifier: "noChoices")
+        noChoices.choiceAnswers = []
+        let noFile = ORKFileResult(identifier: "noFile")
+        let answeredText = ORKTextQuestionResult(identifier: "answeredText")
+        answeredText.textAnswer = "answer"
+
+        let stepResult = ORKStepResult(identifier: "step")
+        stepResult.results = [unansweredText, noChoices, noFile, answeredText]
+        let taskResult = ORKTaskResult(taskIdentifier: "task", taskRun: UUID(), outputDirectory: nil)
+        taskResult.results = [stepResult]
+
+        let fhirResponse = taskResult.fhirResponse
+        #expect(fhirResponse.item?.map { $0.linkId.value?.string } == ["answeredText"])
+        #expect(fhirResponse.item?.first?.answer?.count == 1)
+
+        // Neither empty answer objects nor empty `answer` arrays are encoded, both of which are invalid FHIR.
+        let json = try #require(String(data: JSONEncoder().encode(fhirResponse), encoding: .utf8))
+        #expect(!json.contains("{}"))
+        #expect(!json.contains("[]"))
+    }
 }

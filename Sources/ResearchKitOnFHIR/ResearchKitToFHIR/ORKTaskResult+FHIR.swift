@@ -43,6 +43,10 @@ extension ORKTaskResult {
     // MARK: Functions for creating FHIR responses from ResearchKit results
     
     private func appendResponseAnswer(_ value: QuestionnaireResponseItemAnswer.ValueX?, to responseAnswers: inout [QuestionnaireResponseItemAnswer]) {
+        // An answer without a value would encode as an empty object, which is invalid FHIR (ele-1).
+        guard let value else {
+            return
+        }
         var responseAnswer = QuestionnaireResponseItemAnswer()
         responseAnswer.value = value
         responseAnswers.append(responseAnswer)
@@ -73,11 +77,12 @@ extension ORKTaskResult {
         case let result as ORKTimeOfDayQuestionResult:
             appendResponseAnswer(createTimeResponse(result), to: &responseAnswers)
         default:
-            // Unsupported result type
-            appendResponseAnswer(nil, to: &responseAnswers)
+            // Unsupported result types have no answer.
+            break
         }
         
-        response.answer = responseAnswers
+        // An empty `answer` array is invalid FHIR; without answers, the item is left out of the response.
+        response.answer = responseAnswers.isEmpty ? nil : responseAnswers
         return response
     }
     
